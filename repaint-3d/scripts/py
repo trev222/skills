@@ -1,0 +1,5 @@
+#!/bin/zsh
+# ./py <script.py> ...: Python 3.12 with what the tools need, fetched by uv on first use.
+# (no bytecode is written, so the skill's folder stays as it was installed)
+export PYTHONDONTWRITEBYTECODE=1
+exec uv run -q --no-project --python 3.12 --with numpy --with pillow --with scipy --with xatlas python "$@"

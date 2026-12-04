@@ -1,0 +1,4 @@
+#!/bin/zsh
+# as ./py, with the two libraries hair.py needs to turn a block of space into a light mesh
+export PYTHONDONTWRITEBYTECODE=1
+exec uv run -q --no-project --python 3.12 --with numpy --with pillow --with scipy --with xatlas --with scikit-image --with fast-simplification python "$@"
