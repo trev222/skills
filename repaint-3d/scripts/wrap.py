@@ -5,6 +5,14 @@
 #   2. each spot of the picture finds itself in every view that sees it and takes the paint there,
 #      the view facing it most squarely winning; spots no view sees take their neighbours' colour
 #   3. the result is written into a copy of the glb (all primitives merged onto the first material)
+# --parts: the model is built in plain parts, one flat colour to a material (armour over cloth, a robot), and was photographed
+#   in those colours. What no view saw is then filled from its own colour only (no steel smeared over the cloth behind a
+#   canteen), and the side views paint the arms as well: plates and straps there are shape, so the views agree about them.
+# --tophead 8: above the neck the sheet from above (topsheet.py, view `top`) paints as a head view does, at this boost,
+#   instead of only filling in as the body sheet does there. Each spot of a helmet's crown then goes to whichever view
+#   faces it most squarely. For helmets built of plates: the head sheet sees a crown's upward-facing strips only at a
+#   slant, the painter's rim lines along the top of its side views miss the rims a little, and smeared across such a
+#   strip they came out as brown blotches while the sheet from above had it clean. Leave it off for hair.
 import sys, json
 import numpy as np
 import xatlas
@@ -14,8 +22,8 @@ from scipy.spatial import cKDTree
 from core import Model, raster, sample, load_views, save
 from glbio import CT, NC
 
-FLAGS = ('--smooth',)
-SMOOTH = '--smooth' in sys.argv
+FLAGS = ('--smooth', '--parts')
+SMOOTH, PARTS = '--smooth' in sys.argv, '--parts' in sys.argv
 argv = [a for a in sys.argv if a not in FLAGS]
 opt = {argv[i][2:]: argv[i + 1] for i in range(1, len(argv) - 1) if argv[i].startswith('--')}
 args = [a for a in argv[1:] if not a.startswith('--') and a not in opt.values()]
@@ -26,6 +34,7 @@ POW = float(opt.get('pow', 6))
 BEHIND = int(opt.get('behind', 10))
 NPOW = float(opt.get('npow', 12))
 SHINE = float(opt.get('shine', 0.35))
+TOPHEAD = float(opt.get('tophead', 0))
 
 m = Model(src)
 J = m.joints()
@@ -126,6 +135,11 @@ acc = np.zeros((N, 3)); wsum = np.zeros(N); conf = np.zeros(N)
 SS = 2
 shares = []
 SPREAD = m.spread()
+hue = np.zeros(N, int)                     # --parts: which plain colour a spot has
+if PARTS:
+    from key import flat_colours
+    hue = np.unique(np.round(flat_colours(m)), axis=0, return_inverse=True)[1].reshape(-1)[keep][ti]
+    print('parts:', len(np.unique(hue)), 'plain colours')
 HAS_HEAD = any('head' in spec.split(':')[0].rsplit('/', 1)[-1] for spec in sheets)
 # Which sheet paints what. The head sheet paints from the jaw up (`up`). A neck sheet
 # (necksheet.py: the neck and collar, large, seen from a little below) paints the part of the
@@ -192,7 +206,7 @@ for spec in sheets:
         edge = edge * np.clip((sample(clear, x * SS, y * SS)[:, 0] - 1.5) / 3.0, 0, 1)
         edge = edge * np.clip((sample(own, x * SS, y * SS)[:, 0] - 1.5) / 4.0, 0, 1)
         edge = edge * sample(free, x * SS, y * SS)[:, 0]
-        if abs(v.fwd[0]) > 0.7:             # a side view: not on the arms
+        if abs(v.fwd[0]) > 0.7 and not PARTS:             # a side view: not on the arms
             edge = edge * (1 - on_arm)
         wgt = np.where(vis, np.clip(facing, 0, 1) ** POW * edge * boost, 0.0)
         if v.name.startswith('head_'):      # the head sheet hands over down the neck
@@ -200,6 +214,8 @@ for spec in sheets:
         elif v.name.startswith('neck_'):    # the neck sheet: its own part, and not right at its cells' edges
             mine = neckw * np.clip((np.minimum(np.minimum(x, w - x), np.minimum(y, h - y)) - 4) / 12, 0, 1)
             wgt *= mine
+        elif v.name == 'top' and TOPHEAD:   # (--tophead: the sheet from above paints the head's top as a head view does)
+            wgt = wgt * (1 - 0.97 * np.clip(up_h + neckw, 0, 1)) + wgt / boost * TOPHEAD * up_h
         else:                               # and under those two the body sheet only fills in
             wgt *= 1 - 0.97 * np.clip(up_h + neckw, 0, 1)
         col = sample(img, x + x0, y + y0)
@@ -277,11 +293,17 @@ if need.any():
         out = np.maximum(np.abs(far[:, 0]) - abs(float(Jl['upperarm_l'][0])), 0)
         far[:, 0] += np.sign(far[:, 0]) * 2 * along_arm * out
         far[:, 1] -= 2 * along_leg * np.maximum(float(Jl['thigh_l'][1]) - far[:, 1], 0)
-    for part in ([on_gar, ~on_gar] if on_gar.any() else [np.ones(N, bool)]):     # (body and garment each from its own)
+    own_parts = [on_gar, ~on_gar] if on_gar.any() else [np.ones(N, bool)]        # (body and garment each from its own)
+    if PARTS:
+        own_parts = [g & (hue == k) for g in own_parts for k in np.unique(hue)]
+    for part in own_parts:
         nd = need & part
         own = sure & part if (sure & part).sum() >= 50 else sure
         if not nd.any():
             continue
+        if PARTS:                            # (not from its odd spots: the shadow or the neighbour's paint along its edge would be spread over what is hidden)
+            off = np.abs(col - np.median(col[own], axis=0)).sum(1)
+            own = own & (off <= np.percentile(off[own], 70))
         tree = cKDTree(far[own][::2]); src_col = col[own][::2]
         d, i = tree.query(far[nd], k=8)
         w8 = 1.0 / (d + 0.003) ** 2
@@ -289,9 +311,12 @@ if need.any():
         col[nd] = col[nd] * trust[nd, None] + fill * (1 - trust[nd, None])
     body = sure & (arm_share < 0.3)
     if web.any() and body.any():
-        d, i = cKDTree(far[body][::2]).query(far[web], k=8)
-        w8 = 1.0 / (d + 0.003) ** 2
-        col[web] = (col[body][::2][i] * w8[..., None]).sum(1) / w8.sum(1, keepdims=True)
+        for k in np.unique(hue[web]):      # (one round, unless the model is in parts)
+            mine = body & (hue == k)
+            mine, pulled = mine if mine.sum() >= 50 else body, web & (hue == k)
+            d, i = cKDTree(far[mine][::2]).query(far[pulled], k=8)
+            w8 = 1.0 / (d + 0.003) ** 2
+            col[pulled] = (col[mine][::2][i] * w8[..., None]).sum(1) / w8.sum(1, keepdims=True)
         print('pulled-out skin filled from the body:', int(web.sum()), 'spots')
 # A set-in nose's painted shine is toned down to the cheeks beside it. The painter lights the
 # ridge of a nose; the game lights it again, and on skin this bright the red runs out first, so the

@@ -1,7 +1,7 @@
 # Characters: the run folder, the checks, and what goes wrong
 
 Contents: the run folder · three kinds of run · check the shape first · a skirt · check it moving ·
-the neck and collar · what the wrap does for you · reading the wrap's lines · limits.
+the neck and collar · the sheet from above · what the wrap does for you · reading the wrap's lines · limits.
 
 ## The run folder
 
@@ -21,8 +21,12 @@ Optional files you add:
 | --- | --- |
 | `sheet_flags` | Flags for `sheets.py`. Default `--clay`: a grey mannequin under the model's own head. `--flat`: the model as painted, unlit, for a one-change edit. An empty file: the model in its own colours, lit, for a build in flat part colours (give the prompt a colour key, see SKILL.md "Writing the prompts"). |
 | `src.glb` | A mended copy of the model, used in its place (see "Check the shape first"). |
-| `wrap_flags` | More flags for `wrap.py`, e.g. `--hands 0.12`, `--size 1024`. |
+| `wrap_flags` | More flags for `wrap.py`, e.g. `--hands 0.12`, `--size 1024`, `--parts` for a model built in plain coloured parts (`references/finishing.md`). |
 | `neck_prompt.md` | Adds a third painting of the neck and collar (see below). |
+| `top` | An empty file. Adds a painting from straight above, for everything that faces up (see "The sheet from above"). |
+| `key.json` | What each plain colour of a model built in flat colours is made of. Writes `finished.glb`: hard edges back, shine, glow (`finishing.md`). |
+| `finish_flags` | Flags for `finish.py`, e.g. `--lift 1.3` (with a `key.json`). |
+| `within` | An empty file. Keeps each part's paint off its neighbours, on clean hard-edged models (`finishing.md`). |
 | `head_back` | Two numbers for `neck.py`, run after the wrap: metres to set the head back, and the share to thin the neck by (`0.035 0.3`). |
 
 ## Three kinds of run
@@ -100,11 +104,9 @@ back faces hidden:
 - **A slot of air behind a thick plate**, seen crouching and from behind: its rim must reach in to
   the limb (about 4 mm off it). A knee pad must bend with the knee: top on the thigh, foot on the
   shin.
-- **What faces up.** No level view sees a helmet's crown, the top of a pack or a flat-topped
-  head. The wrap fills them from their edges, which on a flat top drags the edge colours across it
-  in streaks. A fourth photograph from straight above, of the model as painted, unlit, cleaned up
-  by the painter and wrapped with a small say (a quarter of a level view's), puts it right; the
-  skill has no tool for it yet.
+- **What faces up**: a helmet's crown, the top of a pack, a flat-topped head. The wrap fills them from
+  their edges, which on a flat top drags the edge colours across it in streaks. "The sheet from above"
+  puts it right.
 
 ### Two things that change the head's painting
 
@@ -281,6 +283,23 @@ Worth having for anyone seen close.
 Still there afterwards: a few soft teeth where a collar band passes over the top of each shoulder,
 and "dark under the chin" in a lit viewer is the light on a surface that faces down, not paint.
 
+## The sheet from above: `top`
+
+Put an empty file `top` in the run folder and run again. `run.sh` wraps the paintings it has, photographs
+the result from straight above with no light, writes `top_prompt.md` (fill in what is where, and what faces
+up), has the streaks cleaned up, and wraps everything together. One more painting. Worth having for
+anything with a helmet, a hat built into the model, a pack, flat shoulders or boots, and for any figure
+that players look down on. `prop.sh` takes the same file: a chest's lid, a table.
+
+- It paints what faces up and little else: it has a spot to itself within about 35 degrees of straight up.
+- It belongs to the paintings it was made on. If the body is painted again, move `*_top_painted.png` away too.
+- A round crown needs its own line in the prompt: "one continuous clean surface: no star, no blur, no pinched
+  point in the middle".
+- On the head it only fills in, as the body sheet does there: the head sheet's side views paint a crown even
+  where they see it at a slant. For a helmet built of plates, put `--tophead 8` in `wrap_flags`: above the neck
+  it then paints as a head view does, and each spot of the crown goes to the view facing it most squarely. A
+  crown's strips seen from the side only past a plate's rim came out in brown blotches without it. Not for hair.
+
 ## What the wrap does for you
 
 `wrap.py` makes a new layout for the picture (the head gets 1.8 times the body's detail), finds
@@ -302,11 +321,12 @@ Things it already handles, so you do not have to:
 | --- | --- | --- |
 | `front paints N spots` | How much of the picture each view painted. | A view at 0, or far below its opposite, was not used: check its painting. |
 | `front vs the rest: colour ratio [r g b]` | That view's tone against the other views, where both paint the same spot. | 0.93 to 1.04. Far from 1 means the painter changed tone from view to view: a seam will show. |
-| `seen squarely / glimpsed / unseen` | Shares of the picture painted with trust, painted in part, and filled from neighbours. | Unseen 0.11 to 0.17 on a standing figure. Much more means a sheet did not fit. |
+| `seen squarely / glimpsed / unseen` | Shares of the picture painted with trust, painted in part, and filled from neighbours. | Unseen 0.11 to 0.17 on a standing figure. Much more means a sheet did not fit. A figure built in plates, straps and cloth that lie over each other has about 0.5: what they cover counts too. |
 | `pulled-out skin filled from the body` | Armpit skin that stretches when the arm lifts, filled from the body. | Any number; it is only said. |
 | `nose shine toned ...`, `hands evened ...` | A set-in nose's highlight toned down; `--hands` at work. | Only said. |
 
 Flags: `--size 2048` (the picture's size), `--head 1.8`, `--hands 0.12`, `--behind 10`,
+`--parts` (a model in plain coloured parts: `references/finishing.md`),
 `--unseen ff00ff` (show filled spots in that colour, to see what no view saw).
 
 ## Limits
@@ -315,7 +335,7 @@ Flags: `--size 2048` (the picture's size), `--head 1.8`, `--hands 0.12`, `--behi
   to the knee at most). Pouches, cloaks, hats and long robes are pieces that are not built.
 - Inner legs, under the arms, palms and the top of the head are seen by no view (11 to 17 percent
   of the surface). They take the nearest painted colour: clean, but plain. On a flat top (a
-  helmet's crown, a pack) that shows as streaks: see "What no sheet shows".
+  helmet's crown, a pack) that shows as streaks, which a sheet from above mends.
 - The body is painted at about 500 pixels a metre, the head at about 1,700, the neck and collar
   at about 1,300 with a neck sheet. Fine at game size; soft on the body in a close-up.
 - The picture is 2048 x 2048 and a result about 2 to 4 MB. Shrink it before it ships on a phone.

@@ -1,0 +1,6 @@
+#!/bin/zsh
+# ./py <script.py> ...: Python 3.12 with what the tools need (numpy, scipy, pillow, xatlas), fetched by uv on first use.
+# This folder is on Python's path, so a unit's own script, wherever it is, can `from kit import ...`.
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=${0:A:h}${PYTHONPATH:+:$PYTHONPATH}
+command -v uv >/dev/null || { echo "uv is needed (https://docs.astral.sh/uv)"; exit 1; }
+exec uv run -q --no-project --python 3.12 --with numpy --with pillow --with scipy --with xatlas python "$@"

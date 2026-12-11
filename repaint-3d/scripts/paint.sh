@@ -1,5 +1,5 @@
 #!/bin/zsh
-# zsh paint.sh <out.png> <prompt.md> <image>...
+# zsh paint.sh <out.png> <prompt.md> <image>...      (no image at all: a picture from the words alone, for a design)
 # One painting, from whichever painter REPAINT_PAINTER names. The images are given in the order the
 # prompt numbers them; image 1 is always the sheet to paint over.
 #   REPAINT_PAINTER=handoff   (the default) Nothing is sent anywhere. This prints what is needed and
@@ -11,15 +11,19 @@
 #   REPAINT_PAINTER=/a/path   an adapter of your own, anywhere, called with these same arguments
 # An adapter saves the picture as <out.png> and exits 0. See references/painters.md.
 D=${0:A:h}; out=$1; prompt=$2
-(( $# >= 3 )) || { echo "usage: paint.sh <out.png> <prompt.md> <image>..."; exit 1; }
+(( $# >= 2 )) || { echo "usage: paint.sh <out.png> <prompt.md> <image>..."; exit 1; }
 for f in "${@:2}"; do [ -f "$f" ] || { echo "paint.sh: no file $f"; exit 1; }; done
 P=${REPAINT_PAINTER:-handoff}
 if [ "$P" = handoff ]; then
   print -r -- "PAINTING NEEDED: ${out:A}"
   print -r -- "  prompt:  ${prompt:A}"
   n=0; for f in "${@:3}"; do n=$((n + 1)); print -r -- "  image $n: ${f:A}"; done
-  print -r -- "  Have an image-EDITING model paint it (the prompt, with the images attached in that order), save the"
-  print -r -- "  picture at the first path, the same size as image 1, then run the same command again."
+  if (( n )); then
+    print -r -- "  Have an image-EDITING model paint it (the prompt, with the images attached in that order), save the"
+    print -r -- "  picture at the first path, the same size as image 1, then run the same command again."
+  else
+    print -r -- "  Have an image model draw it from the prompt, save the picture at the first path, then run the same command again."
+  fi
   print -r -- "  Other ways to get paintings made: references/painters.md"
   exit 3
 fi

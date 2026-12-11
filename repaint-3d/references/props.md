@@ -37,6 +37,14 @@ painted second with the painted front attached ("match it exactly"), which keeps
 front's style. Say in the second prompt what differs on the sides and back (an emblem on the
 front only, plain back panels).
 
+Optional files you add to the run folder:
+
+| File | What it does |
+| --- | --- |
+| `top` | An empty file. One more painting, from straight above: a chest's lid, a table, a vehicle's roof. Without it those faces take the paint of their edges, in streaks. Fill in `top_prompt.md` when it asks. |
+| `key.json`, `finish_flags` | What each plain colour is made of: lights that glow, worn edges, the hard edges back. Writes `finished.glb` (`finishing.md`). The plain colours are the parts' own. |
+| `wrap_flags` | See below. |
+
 ## Things to know
 
 - **Look for white inside the figure on the sheets** before painting: it is a gap in the model
@@ -65,5 +73,9 @@ Fit has been 0.94 for a large front and 0.88 for the four sides.
 - No skeleton comes through: a rigged model given to `prop.sh` is read in its rest pose and
   written without bones. Use `run.sh` for characters.
 - The result is one mesh on one material. Separate parts, names and node structure are not kept.
-- Undersides and faces no view sees take the nearest painted colour of the same material.
+- Undersides and faces no view sees take the nearest painted colour of the same material. What faces up
+  needs `top`.
+- Four views share a 1536-pixel sheet. A thing 1 m across has plenty; a 10 m building has about 40 pixels to the
+  metre, which is a blur beside a player. Paint large things in pieces (a door, a bay, a turret), and a room's
+  inside with `room.sh` (`rooms.md`).
 - A picture already on the piece is not kept or shown to the painter (see above).

@@ -1,6 +1,6 @@
 ---
 name: repaint-3d
-description: Texture a 3D model by painting over photographs of it. Renders a glb (a rigged character, a hairstyle or beard, or a prop with no skeleton) from fixed sides, has an image model paint over those renders, and wraps the paint back on as the model's colour texture, keeping the shape, skeleton and animations. Use this whenever the user wants to texture, paint, repaint, reskin, dress or re-clothe a glb/gltf model, give a character a new outfit, face, hair, beard or hat, make another people (elf, dwarf, orc) on the same body, turn a plain-coloured or code-built model into a painted asset, or asks for "AI textures on a 3D model", even if they never say "repaint". Not for making 3D shapes from pictures, tileable material textures, or 2D art on its own.
+description: Texture a 3D model by painting over photographs of it. Renders a glb (a rigged character, a hairstyle or beard, a prop with no skeleton, or the inside of a room) from fixed sides, has an image model paint over those renders, and wraps the paint back on as the model's colour texture, keeping the shape, skeleton and animations. Use this whenever the user wants to texture, paint, repaint, reskin, dress or re-clothe a glb/gltf model, give a character a new outfit, face, hair, beard or hat, make another people (elf, dwarf, orc) on the same body, turn a plain-coloured or code-built model or room into a painted asset, or asks for "AI textures on a 3D model", even if they never say "repaint". Not for making 3D shapes from pictures, tileable material textures, or 2D art on its own.
 ---
 
 # Repaint: texture a 3D model by painting over photographs of it
@@ -34,11 +34,15 @@ Everything is in this folder: `scripts/` (the tools), `assets/prompts/` (prompt 
 | Hair and beards as built shapes on a bald head | `hair.sh` |
 | Another people on the same body (long ears, tusks, a dwarf's build) | `references/peoples.md` |
 | Paint a prop with no skeleton (statue, chest, weapon) | `prop.sh` |
+| Paint the inside of a room, a cabin or a ship's hold | `room.sh` |
+| Clean paint on everything that faces up (a helmet's crown, a pack's lid, a chest's lid) | an empty file `top` in the run folder |
+| A model built in flat colours made ready for a game: hard edges back, shine, glowing lights, worn edges | `key.json` in the run folder, `finish.py` |
 
 Paint cannot fix shape. Only what lies on the surface can be painted: a skirt, a pouch, a hat or
 anything else that stands off the body needs a piece of its own, and comes out as a smear if it is
 painted across the outline. Two kinds of piece have a tool: a skirt, short or down to the ankles (`skirt.py`: the
-shape is made first and the painter paints on it), and a hat (`hat.sh`: built round the head, painted on its own, worn by anyone). It does not make 3D from a picture and does not make tileable textures.
+shape is made first and the painter paints on it), and a hat (`hat.sh`: built round the head, painted on its own, worn by anyone). It does not make 3D from a picture and does not make tileable textures. (To build armoured
+soldiers and robots in code first, with their guns, see the `game-units-3d` skill if it is installed.)
 
 ## Before you start
 
@@ -147,6 +151,21 @@ Same rhythm as a character: sheets and prompt templates on the first run, then t
 painted, then the four sides to match it, then the wrap. The result has the paint and a picture of
 how much each spot shines. `references/props.md` has the details and the limits.
 
+## The inside of a room: `room.sh`
+
+```sh
+zsh $SKILL/scripts/room.sh <room.glb> <run folder> <reference picture | -> [<out.glb>]
+```
+
+No level photograph looks into a room, so its walls, floor and ceiling are laid out flat, painted in
+three paintings and folded back. Give it only what is seen from inside. `references/rooms.md` first.
+
+## Finishing a model built in flat colours
+
+A model made in code, one plain colour to a material, knows what is steel, what is a lamp and where its edges are
+sharp; the painting loses all of it. With a `key.json` in the run folder (what each colour is made of) every chain
+also writes `finished.glb`, which has it back, and that is the file to ship. `references/finishing.md`.
+
 ## Exit code 3: your turn
 
 Every chain stops with exit code 3 when it needs something only you can give, and says what:
@@ -185,7 +204,9 @@ write is what to paint. What has mattered:
   put an empty `sheet_flags` in the run folder (the sheets show those colours instead of the grey
   mannequin), say in the prompt what each colour is ("light grey = hard armour plates; olive =
   webbing, pouches and the pack; grey-green = the cloth uniform; bright cyan = lights that glow"),
-  and in each part's line name its flat colour as well as what to paint on it.
+  and in each part's line name its flat colour as well as what to paint on it. With `--parts` in the run
+  folder's `wrap_flags` the wrap goes by those colours too: cleaner armoured arms, and nothing
+  smeared where one part covers another (`references/finishing.md`).
 - **Name the fine detail on every part, even for a plain look.** A brief for "smooth alloy" came
   back as plain grey boxes; name the panel lines, rivets, seams, vents and wear you want.
 
@@ -226,6 +247,8 @@ light or in motion, so say which of the four checks above you actually did.
 | `references/peoples.md` | Ears, tusks, skin colour, another build; making a head bald |
 | `references/hats.md` | Hats and helmets: the kinds, trying a shape, painting, wearing |
 | `references/props.md` | Props: input, sheets, shine, limits |
+| `references/rooms.md` | Rooms and cabins: what goes in, which side a thing is painted with, limits |
+| `references/finishing.md` | Models built in flat colours: the key, edges, shine, glow, wear, paint kept to its part, relief |
 | `references/shoulders.md` | Shoulder guards and mantles: the kinds, how they fit and move, which shoulder, the prompt |
 | `references/held.md` | Shields, bows, staffs and quivers: the kinds, how each is carried, the carry pose the game must apply |
 

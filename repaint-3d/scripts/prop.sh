@@ -13,7 +13,10 @@
 #   5. prop.py wrap makes the glb; shots.py draws check.png
 # Result: <run folder>/out.glb (and a copy at <out.glb> if given).
 # Exit code 3 means "your turn": prompts to fill in, or a painting to supply (see paint.sh).
-# Optional in the run folder: wrap_flags (e.g. "--size 1024"). "-" for the reference: none attached.
+# Optional in the run folder: wrap_flags (e.g. "--size 1024"); top (an empty file): one more painting from straight
+# above, for a piece looked down on (a chest's lid, a table, a vehicle); key.json and finish_flags, as for a character
+# (run.sh): what each plain colour is made of, so that lamps glow and edges are worn (finished.glb).
+# "-" for the reference: none attached.
 D=${0:A:h}; A=${D:h}/assets/prompts
 (( $# >= 3 )) || { echo "usage: prop.sh <piece.glb | piece.json> <run folder> <reference picture | -> [<out.glb>]"; exit 1; }
 piece=${1:A}; run=${2:A}; n=${run:t}; out=$4
@@ -53,7 +56,34 @@ want all $run/${n}_all.png $run/${n}_front_painted.png $ref
 $D/py $D/fit.py $run/${n}_front.json $run/${n}_front_mask.png $run/${n}_front_painted.png
 $D/py $D/fit.py $run/${n}_all.json $run/${n}_all_mask.png $run/${n}_all_painted.png
 wflags=(); [ -f $run/wrap_flags ] && wflags=(${=$(<$run/wrap_flags)})
-$D/py $D/prop.py wrap $run/$n.json $run/out.glb $run/${n}_all.json:$run/${n}_all_painted.png $run/${n}_front.json:$run/${n}_front_painted.png:4 $wflags || exit 1
-$D/py $D/shots.py $run/check.png $run/out.glb --flat && echo "check picture: $run/check.png (the paint, unlit, turned round)"
-[ -n "$out" ] && { cp $run/out.glb $out || exit 1; echo "copied to $out" }
-echo "done: $run/out.glb"
+views=($run/${n}_all.json:$run/${n}_all_painted.png $run/${n}_front.json:$run/${n}_front_painted.png:4)
+if [ -f $run/top ]; then                                      # (topsheet.py says why)
+  if [ ! -f $run/${n}_top_painted.png ] || [ ! -f $run/${n}_top.json ]; then
+    $D/py $D/prop.py wrap $run/$n.json $run/first.glb $views $wflags || exit 1
+    $D/py $D/topsheet.py $run/first.glb $run/$n || exit 1
+    rm -f "${run:?}"/first.glb "${run:?}"/first_paint.png "${run:?}"/first_seen.png
+  fi
+  if [ ! -f $run/${n}_top_painted.png ]; then
+    if [ ! -f $run/top_prompt.md ]; then
+      shape=$($D/py -c "from PIL import Image; w, h = Image.open('$run/${n}_top.png').size; print(('portrait' if h > w else 'landscape') + f' image, exactly {w} x {h}')")
+      p=$(<$A/top_prompt.md); p=${p//\{NAME\}/$n}; p=${p//\{GUIDE\}/front}; print -r -- ${p//\{SHAPE\}/$shape} > $run/top_prompt.md
+    fi
+    if grep -q '<<EDIT' $run/top_prompt.md; then
+      echo "PROMPTS NEEDED: look at $run/${n}_top.png, replace every <<EDIT ...>> part of $run/top_prompt.md, then run the same command again."
+      exit 3
+    fi
+  fi
+  want top $run/${n}_top.png $run/${n}_front_painted.png
+  $D/py $D/fit.py $run/${n}_top.json $run/${n}_top_mask.png $run/${n}_top_painted.png
+  views+=($run/${n}_top.json:$run/${n}_top_painted.png:0.25)
+fi
+$D/py $D/prop.py wrap $run/$n.json $run/out.glb $views $wflags || exit 1
+result=$run/out.glb
+if [ -f $run/key.json ]; then
+  fflags=(); [ -f $run/finish_flags ] && fflags=(${=$(<$run/finish_flags)})
+  result=$run/finished.glb
+  $D/py $D/finish.py $run/$n.json $run/out.glb $result --key $run/key.json $fflags || exit 1
+fi
+$D/py $D/shots.py $run/check.png $result --flat && echo "check picture: $run/check.png (the paint, unlit, turned round)"
+[ -n "$out" ] && { cp $result $out || exit 1; echo "copied to $out" }
+echo "done: $result"

@@ -1,0 +1,8 @@
+Base bodies: Regular_Male_FullBody, Regular_Female_FullBody, Superhero_Male_FullBody
+
+Models by @Quaternius, from "Universal Base Characters" (https://quaternius.com, https://www.patreon.com/quaternius).
+License: CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/
+They may be used, changed and shared for any purpose, commercial ones included. Credit is not required; consider thanking the maker.
+
+The three .gltf/.bin pairs are unchanged. The pictures they name (skin, eyes, hair) are not included: kit.py reads only the body's
+shape, its skeleton and its skin weights, so open them with kit.py, not with a viewer.

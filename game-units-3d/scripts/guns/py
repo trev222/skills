@@ -1,0 +1,5 @@
+#!/bin/zsh
+# ./py <script.py> ...: Python 3.12 with what the gun tools need, fetched by uv on first use.
+# This folder is on Python's path, so a gun's own script, wherever it is, can `from gunkit import *`.
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=${0:A:h}${PYTHONPATH:+:$PYTHONPATH}
+exec uv run -q --no-project --python 3.12 --with numpy --with pillow --with scipy --with xatlas --with manifold3d --with trimesh --with embreex python "$@"
